@@ -238,9 +238,9 @@ class CustomerJwtAuthorizationIntegrationTest {
         UUID ownVehicleId = UUID.randomUUID();
         UUID foreignVehicleId = UUID.randomUUID();
         customerRepository.saveAndFlush(new JPACustomerEntity(customerId, "Proprietario",
-                "owner-" + customerId + "@example.test", "11999998888", "52998224725"));
+                "owner-" + customerId + "@example.test", "11999998888", "vehicle-owner-" + customerId));
         customerRepository.saveAndFlush(new JPACustomerEntity(otherCustomerId, "Outro",
-                "other-" + otherCustomerId + "@example.test", "11999997777", "11144477735"));
+                "other-" + otherCustomerId + "@example.test", "11999997777", "vehicle-owner-" + otherCustomerId));
         vehicles.saveAndFlush(new JPAVehicleEntity(ownVehicleId, customerId,
                 "ABC1D23", "Civic", "Honda", 12000, java.time.Year.of(2020)));
         vehicles.saveAndFlush(new JPAVehicleEntity(foreignVehicleId, otherCustomerId,
