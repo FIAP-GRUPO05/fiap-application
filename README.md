@@ -2,6 +2,8 @@
 
 API da oficina mecânica: clientes, veículos, estoque, serviços, orçamentos e ordens de serviço. As tabelas do PostgreSQL são versionadas pelo Flyway.
 
+Para a abertura de OS no BFF do cliente da Fase 4, `GET /customer/vehicles/{id}/ownership` exige JWT com papel `CUSTOMER` e claim `customerId`. Retorna 204 somente quando o veículo pertence ao cliente autenticado; veículo inexistente ou de outro cliente retorna 404. As rotas existentes de gestão de veículos continuam restritas à oficina.
+
 📚 **[Documentação principal — fiap-docs](https://github.com/FIAP-GRUPO05/fiap-docs)**
 
 ## Tecnologias e requisitos
@@ -9,14 +11,14 @@ API da oficina mecânica: clientes, veículos, estoque, serviços, orçamentos e
 Java 21, Spring Boot 3.5, Gradle Wrapper, PostgreSQL, Flyway, Docker, Kubernetes e New Relic. Para executar localmente, use Docker com Compose v2; para testes fora do container, instale JDK 21. Git e GitHub CLI autenticado permitem contribuir e acompanhar a publicação.
 
 ## Arquitetura deste componente
-
+ 
 ![Arquitetura do fiap-application](docs/arquitetura.png)
 
 Fonte editável: [`docs/arquitetura.mmd`](docs/arquitetura.mmd).
 
 Este repositório contém apenas a API Java (código, Dockerfile, testes e o registro ECR em `infra/registry`). As demais peças do fluxo ficam em outros repositórios:
 
-| Peça | Repositório |
+| Peça | Repositório | 
 | --- | --- |
 | API Gateway HTTP API, JWT Authorizer, VPC Link, Lambda de autenticação (`fiap-auth-<ambiente>`) e Lambda de e-mail (`fiap-email-<ambiente>`) | [fiap-lambda](https://github.com/FIAP-GRUPO05/fiap-lambda) |
 | Deployment, Service, Ingress (ALB interno) e HPA da API no EKS, gerados por `infra/platform/scripts/deploy_application.py` e aplicados via CodeBuild | [fiap-k8s](https://github.com/FIAP-GRUPO05/fiap-k8s) |
