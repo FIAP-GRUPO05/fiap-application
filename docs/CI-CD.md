@@ -47,6 +47,10 @@ classificar como patch uma entrega que ainda contem funcionalidades novas.
 | PR prod para main | Somente Route e merge manual; sem build, testes ou deploy |
 | Push `rollback/*` ou `rolback/*` | Abre PR direto para a release ativa enquanto prod estiver a frente de main |
 
+O preflight de identidade AWS por OIDC roda nos PRs de promocao para release e prod,
+quando a infraestrutura esta ativa. PRs `feature/*` para `develop` verificam codigo,
+testes e seguranca sem exigir recursos AWS antes da etapa de implantacao.
+
 Rotas invalidas falham em Route com as instrucoes corretas. Branches com outros
 nomes nao iniciam CI no push. Rulesets remotos ativos exigem PR e os checks
 Route/Verify nas branches de ambiente. Aprovacoes de revisores sao recomendadas,
