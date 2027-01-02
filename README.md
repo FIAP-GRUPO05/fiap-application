@@ -2,6 +2,8 @@
 
 API da oficina mecânica: clientes, veículos, estoque, serviços, orçamentos e ordens de serviço. As tabelas do PostgreSQL são versionadas pelo Flyway.
 
+Para a abertura de OS no BFF do cliente da Fase 4, `GET /customer/vehicles/{id}/ownership` exige JWT com papel `CUSTOMER` e claim `customerId`. Retorna 204 somente quando o veículo pertence ao cliente autenticado; veículo inexistente ou de outro cliente retorna 404. As rotas existentes de gestão de veículos continuam restritas à oficina.
+
 📚 **[Documentação principal — fiap-docs](https://github.com/FIAP-GRUPO05/fiap-docs)**
 
 ## Tecnologias e requisitos
