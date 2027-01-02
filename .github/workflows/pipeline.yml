@@ -108,7 +108,7 @@ jobs:
       run: python -m unittest discover -s .github/scripts -p 'test_*.py' -v
       id: check_1
     - name: 01a - Autenticar na AWS TWM por OIDC
-      if: needs.route.outputs.infra_state == 'active' && (github.event_name == 'pull_request')
+      if: needs.route.outputs.infra_state == 'active' && github.event_name == 'pull_request' && github.event.pull_request.base.ref != 'develop'
       uses: aws-actions/configure-aws-credentials@v6.3.0
       with:
         aws-region: sa-east-1
@@ -116,7 +116,7 @@ jobs:
         allowed-account-ids: '456687462806'
       id: check_2
     - name: 01b - Confirmar identidade AWS
-      if: needs.route.outputs.infra_state == 'active' && (github.event_name == 'pull_request')
+      if: needs.route.outputs.infra_state == 'active' && github.event_name == 'pull_request' && github.event.pull_request.base.ref != 'develop'
       run: aws sts get-caller-identity --query Arn --output text
       id: check_3
     - name: 02 - JDK 21
