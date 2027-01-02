@@ -11,7 +11,10 @@ import com.safiap.techchallengeoficinamecanica.modules.serviceorder.domain.value
 import com.safiap.techchallengeoficinamecanica.modules.serviceorder.domain.value_objects.ServiceOrderStatus;
 import com.safiap.techchallengeoficinamecanica.modules.serviceorder.infrastructure.persistence.entities.JPAServiceOrderEntity;
 import com.safiap.techchallengeoficinamecanica.modules.serviceorder.infrastructure.persistence.repositories.JPAServiceOrderRepository;
+import com.safiap.techchallengeoficinamecanica.modules.register.domain.value_objects.CustomerStatus;
 import com.safiap.techchallengeoficinamecanica.modules.register.infrastructure.persistence.entities.JPACustomerEntity;
+import com.safiap.techchallengeoficinamecanica.modules.register.infrastructure.persistence.entities.JPAVehicleEntity;
+import com.safiap.techchallengeoficinamecanica.modules.register.infrastructure.persistence.repositories.JPAVehicleRepository;
 import com.safiap.techchallengeoficinamecanica.modules.register.infrastructure.persistence.repositories.JPACustomerRepository;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
@@ -51,6 +54,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -92,6 +96,7 @@ class CustomerJwtAuthorizationIntegrationTest {
     private JPACustomerRepository customerRepository;
 
     @Autowired private UserRepository users;
+    @Autowired private JPAVehicleRepository vehicles;
     @Autowired private PasswordEncoder passwords;
     @Autowired private ApplicationContext context;
 
@@ -174,6 +179,35 @@ class CustomerJwtAuthorizationIntegrationTest {
                 .andExpect(status().isCreated());
     }
 
+    @Test
+    @Transactional
+    @DisplayName("staff can deactivate and reactivate a customer; customers cannot change status")
+    void staffTogglesCustomerStatusAndCustomersAreForbidden() throws Exception {
+        var saved = customerRepository.saveAndFlush(customer("status-" + UUID.randomUUID(), "39053344705"));
+        String base = "/customers/" + saved.getId();
+        String staff = "Bearer " + token(SIGNING_KEYS, ISSUER, AUDIENCE, "USER", UUID.randomUUID(), Instant.now().plusSeconds(300));
+        String owner = "Bearer " + token(SIGNING_KEYS, ISSUER, AUDIENCE, "CUSTOMER", saved.getId(), Instant.now().plusSeconds(300));
+
+        mockMvc.perform(patch(base + "/deactivate").header("Authorization", owner))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(patch(base + "/deactivate"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(patch(base + "/deactivate").header("Authorization", staff))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(saved.getId().toString()))
+                .andExpect(jsonPath("$.status").value("INACTIVE"));
+        assertThat(customerRepository.findById(saved.getId()).orElseThrow().getStatus()).isEqualTo(CustomerStatus.INACTIVE);
+
+        mockMvc.perform(patch(base + "/activate").header("Authorization", staff))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+        assertThat(customerRepository.findById(saved.getId()).orElseThrow().getStatus()).isEqualTo(CustomerStatus.ACTIVE);
+
+        mockMvc.perform(patch("/customers/" + UUID.randomUUID() + "/activate").header("Authorization", staff))
+                .andExpect(status().isNotFound());
+    }
+
     @AfterAll
     static void stopJwksServer() {
         jwksServer.stop(0);
@@ -194,6 +228,37 @@ class CustomerJwtAuthorizationIntegrationTest {
                                 Instant.now().plusSeconds(300))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].customerId").value(contains(customerId.toString())));
+    }
+
+    @Test
+    @Transactional
+    void customerCanVerifyOnlyOwnVehicle() throws Exception {
+        UUID customerId = UUID.randomUUID();
+        UUID otherCustomerId = UUID.randomUUID();
+        UUID ownVehicleId = UUID.randomUUID();
+        UUID foreignVehicleId = UUID.randomUUID();
+        customerRepository.saveAndFlush(new JPACustomerEntity(customerId, "Proprietario",
+                "owner-" + customerId + "@example.test", "11999998888", "vehicle-owner-" + customerId));
+        customerRepository.saveAndFlush(new JPACustomerEntity(otherCustomerId, "Outro",
+                "other-" + otherCustomerId + "@example.test", "11999997777", "vehicle-owner-" + otherCustomerId));
+        vehicles.saveAndFlush(new JPAVehicleEntity(ownVehicleId, customerId,
+                "ABC1D23", "Civic", "Honda", 12000, java.time.Year.of(2020)));
+        vehicles.saveAndFlush(new JPAVehicleEntity(foreignVehicleId, otherCustomerId,
+                "DEF4G56", "Gol", "VW", 20000, java.time.Year.of(2019)));
+        String customer = "Bearer " + token(SIGNING_KEYS, ISSUER, AUDIENCE, "CUSTOMER",
+                customerId, Instant.now().plusSeconds(300));
+        String staff = "Bearer " + token(SIGNING_KEYS, ISSUER, AUDIENCE, "USER",
+                customerId, Instant.now().plusSeconds(300));
+        mockMvc.perform(get("/customer/vehicles/{id}/ownership", ownVehicleId)
+                .header("Authorization", customer)).andExpect(status().isNoContent());
+        mockMvc.perform(get("/customer/vehicles/{id}/ownership", foreignVehicleId)
+                .header("Authorization", customer)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/customer/vehicles/{id}/ownership", UUID.randomUUID())
+                .header("Authorization", customer)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/customer/vehicles/{id}/ownership", ownVehicleId))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/customer/vehicles/{id}/ownership", ownVehicleId)
+                .header("Authorization", staff)).andExpect(status().isForbidden());
     }
 
     @Test
